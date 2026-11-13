@@ -15,9 +15,42 @@ def uk_vk(A, k):
 
     return uk, vk, sk
 
-def taux_compression(A,k):
+def approx_rang_k(A, k):
+    """Renvoie Ak = Uk * diag(Sk) * Vk^T, l'approximation de rang k de A"""
+    uk, vk, sk = uk_vk(A, k)
+    return uk @ np.diag(sk) @ vk
+
+
+
+def score_compression(A,k):
+    """
+    Calcule le score de compression pour une matrice A et un rang k"""
     m,n = A.shape
     return (m*n)/(k*(m+n+1))
+
+def taux_compression(A, k):
+    """
+    Calcule le taux de compression pour une matrice A et un rang k
+    """
+    m,n = A.shape
+    return 100*(1 - (k*(m+n+1))/(m*n))
+
+
+def enregistrer_image_compressee(uk, sk, vk, nom_fichier):
+    """
+    Enregistre une image compressée dans un fichier
+    """
+    np.savez_compressed(nom_fichier, uk=uk, sk=sk, vk=vk)
+
+def charger_image_compressee(nom_fichier):
+    """
+    Charge une image compressée depuis un fichier
+    """
+    data = np.load(nom_fichier)
+    uk = data['uk']
+    sk = data['sk']
+    vk = data['vk']
+    return uk, sk, vk
 
 def approx_err_epsilon(A, p):
     """"""
@@ -35,6 +68,22 @@ def approx_err_epsilon(A, p):
         energie_ak += S[k]**2
         k+=1  
 
+    return k
+
+def afficher_images(A, Ak):
+    """Affiche l'image originale et l'image compressée"""
+    plt.subplot(1, 2, 1)
+    plt.imshow(A, cmap='gray')
+    plt.title("Image originale")
+    plt.axis('off')
+
+    plt.subplot(1, 2, 2)
+    plt.imshow(Ak, cmap='gray')
+    plt.title("Image compressée")
+    plt.axis('off')
+
+    plt.show()
+
 def main():
     """Programme principal"""
     img = plt.imread("paysage.jpg")
@@ -42,22 +91,46 @@ def main():
     #Taille
 
     shape = img.shape
-    w = img.shape[0]
-    h = img.shape[1]
-    size = img.nbytes
-    print(shape)
-    print(f"{w}*{h}")
-    print(size)
-    
+    w_a = img.shape[0]
+    h_a = img.shape[1]
+    size_a = img.nbytes
+    print(f"Longueur x hauteur : {w_a}*{h_a}")
+    print(f"Taille : {size_a} pixels")
+    print(f"Taille : {size_a/1024**2} Mo")
+
     A = img.astype(np.float32)
-    approx_err_epsilon(A, 0.995)
+
+    # Calcul du rang k pour une approximation avec 99.5% de l'énergie de l'image originale
+    k = approx_err_epsilon(A, 0.995)
+    print(f"On a donc k = {k} pour une erreur de 99.5%")
 
     # Test du taux de compression
 
     k_list = [1,2,5,10,20,50,100]
 
-    for k in k_list:
-        print(taux_compression(A,k), "% : pour k =", k)
+    print("Pour chaque k listé on a : ")
+    for k2 in k_list:
+        print(score_compression(A,k2), "% : pour k =", k2)
+
+    # On enregistre l'image compressée dans un fichier .npz
+
+    uk, vk, sk = uk_vk(A, 100)
+
+    enregistrer_image_compressee(uk, sk, vk, "image_compressee.npz")
+
+    # Ici on la charge à présent 
+
+    uk, sk, vk = charger_image_compressee("image_compressee.npz")
+    Ak = uk @ np.diag(sk) @ vk
+    afficher_images(A, Ak)
+
+    # On peut afficher les informations sur l'image compressée
+
+    size_ak = Ak.nbytes
+    taille_ak_mo = uk.nbytes + sk.nbytes + vk.nbytes
+    print(f"Taille de l'image compressée : {size_ak} pixels")
+    print(f"Taille de l'image compressée : {taille_ak_mo/1024**2} Mo")
+    print(f"Taux de compression : {taux_compression(A,k)} %")   
 
 if __name__ == "__main__":
     main()
