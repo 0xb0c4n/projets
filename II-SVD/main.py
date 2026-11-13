@@ -84,6 +84,37 @@ def afficher_images(A, Ak):
 
     plt.show()
 
+
+def traiter_couleurs(A):
+    Ar = A[:,:,0]
+    Ag = A[:,:,1]
+    Ab = A[:,:,2]
+
+    kr = approx_err_epsilon(Ar, 0.995)
+    kg = approx_err_epsilon(Ag, 0.995)
+    kb = approx_err_epsilon(Ab, 0.995)
+
+    i = 0
+
+    images = []
+
+    for Ak in [Ar, Ag, Ab]:
+        uk, vk, sk = uk_vk(Ak, 100)
+        
+        enregistrer_image_compressee(uk, sk, vk, "compressed/image_compressee" + str(i) + ".npz")
+        i+=1
+
+    for i in range(3):
+        uk, sk, vk = charger_image_compressee("compressed/image_compressee" + str(i) + ".npz")
+        Ak = uk @ np.diag(sk) @ vk
+        images.append(Ak)
+
+    x = np.stack(images, axis=2)
+    print(A)
+    x = np.clip(x, 0, 255)
+    x = x.astype(np.uint8)
+    afficher_images(A, x)
+
 def main():
     """Programme principal"""
     img = plt.imread("paysage.jpg")
@@ -116,11 +147,11 @@ def main():
 
     uk, vk, sk = uk_vk(A, 100)
 
-    enregistrer_image_compressee(uk, sk, vk, "image_compressee.npz")
+    enregistrer_image_compressee(uk, sk, vk, "compressed/image_compressee.npz")
 
     # Ici on la charge à présent 
 
-    uk, sk, vk = charger_image_compressee("image_compressee.npz")
+    uk, sk, vk = charger_image_compressee("compressed/image_compressee.npz")
     Ak = uk @ np.diag(sk) @ vk
     afficher_images(A, Ak)
 
@@ -132,8 +163,25 @@ def main():
     print(f"Taille de l'image compressée : {taille_ak_mo/1024**2} Mo")
     print(f"Taux de compression : {taux_compression(A,k)} %")   
 
+def main2():
+    """On s'occupe du cas coloré"""
+
+    img = plt.imread("couleurs.jpg")
+    shape = img.shape
+    w_a = img.shape[0]
+    h_a = img.shape[1]
+    size_a = img.nbytes
+    print(f"Longueur x hauteur : {w_a}*{h_a}")
+    print(f"Taille : {size_a} pixels")
+    print(f"Taille : {size_a/1024**2} Mo")
+
+    A = img.astype(np.uint8)
+
+
+    traiter_couleurs(A)
+
 if __name__ == "__main__":
-    main()
+    main2()
     
     
     
